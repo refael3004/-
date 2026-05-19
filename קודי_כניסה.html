@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>קודי כניסה</title>
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="קודי כניסה">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; direction: rtl; background: #f5f7fa; min-height: 100vh; }
+  .app { max-width: 440px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); margin-bottom: 14px; }
+  .title { font-size: 22px; font-weight: 700; color: #1a1a2e; margin-bottom: 4px; }
+  .subtitle { font-size: 14px; color: #666; margin-bottom: 20px; }
+  label { font-size: 13px; font-weight: 600; color: #444; margin-bottom: 4px; display: block; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1.5px solid #ddd;
+    font-size: 15px; margin-bottom: 10px; outline: none; font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: #2563eb; }
+  .btn { width: 100%; padding: 11px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn:active { opacity: 0.9; }
+  .btn-secondary { background: #f1f5f9; color: #333; border: 1px solid #ddd; }
+  .btn-small { padding: 6px 14px; border-radius: 6px; border: none; font-size: 13px; cursor: pointer; font-weight: 600; font-family: inherit; }
+  .error { color: #ef4444; font-size: 13px; margin-bottom: 8px; }
+  .success { color: #16a34a; font-size: 13px; margin-bottom: 8px; font-weight: 600; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { flex: 1; padding: 10px; border-radius: 8px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .tab-active { background: #2563eb; color: #fff; }
+  .tab-inactive { background: #e2e8f0; color: #333; }
+  .result-box { background: #f0fdf4; border: 2px solid #16a34a; border-radius: 12px; padding: 18px; text-align: center; margin-top: 10px; }
+  .result-code { font-size: 34px; font-weight: 800; color: #16a34a; letter-spacing: 4px; }
+  .result-divider { border: none; border-top: 1px dashed #86efac; margin: 14px 0; }
+  .multi-header { font-size: 13px; font-weight: 700; color: #166534; margin-bottom: 12px; background: #dcfce7; border-radius: 8px; padding: 6px 12px; display: inline-block; }
+  .no-result { background: #fef2f2; border: 2px solid #ef4444; border-radius: 12px; padding: 16px; text-align: center; color: #dc2626; margin-top: 18px; }
+  .entry-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+  .badge { background: #dbeafe; color: #1d4ed8; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 700; }
+  .section-title { font-weight: 700; font-size: 15px; color: #1e40af; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid #dbeafe; }
+  .io-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .io-btn { flex: 1; padding: 10px 8px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; border: 1.5px solid; font-family: inherit; }
+  .warning-box { font-size: 12px; color: #92400e; margin-top: 10px; background: #fffbeb; border-radius: 8px; padding: 8px 12px; border: 1px solid #fde68a; }
+  .msg-box { margin-top: 10px; border-radius: 8px; padding: 10px 14px; text-align: center; font-weight: 600; font-size: 14px; }
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .hidden { display: none; }
+  .flex-gap { display: flex; gap: 8px; }
+  .lock-card { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); text-align: center; }
+  .lock-icon { font-size: 40px; margin-bottom: 12px; }
+  .lock-title { font-size: 17px; font-weight: 700; color: #1a1a2e; margin-bottom: 6px; }
+  .lock-sub { font-size: 13px; color: #888; margin-bottom: 18px; }
+  .results-wrapper { margin-top: 18px; }
+  .results-address { font-size: 15px; font-weight: 700; color: #1a1a2e; margin-bottom: 10px; text-align: center; }
+  .results-count { font-size: 12px; color: #888; text-align: center; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+
+<script>
+const STORAGE_KEY = "entry_codes_data";
+const PASSWORD_KEY = "entry_codes_password";
+
+function hashPassword(pw) {
+  let hash = 0;
+  for (let i = 0; i < pw.length; i++) hash = (Math.imul(31, hash) + pw.charCodeAt(i)) | 0;
+  return hash.toString();
+}
+
+let state = {
+  screen: "loading",
+  password: "",
+  pwError: "",
+  entries: [],
+  search: { street: "", number: "" },
+  results: [],      // מערך תוצאות (יכול להיות כמה)
+  notFound: false,
+  form: { street: "", number: "", code: "", notes: "" },
+  editId: null,
+  tab: "search",
+  deleteConfirm: null,
+  formError: "",
+  saveSuccess: false,
+  importMsg: "",
+  manageUnlocked: false
+};
+
+function setState(updates) {
+  Object.assign(state, updates);
+  render();
+}
+
+function saveEntries(entries) {
+  state.entries = entries;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+
+function init() {
+  const pw = localStorage.getItem(PASSWORD_KEY);
+  const data = localStorage.getItem(STORAGE_KEY);
+  if (data) { try { state.entries = JSON.parse(data); } catch(e) {} }
+  if (pw) { state.password = pw; setState({ screen: "app" }); }
+  else setState({ screen: "setup" });
+}
+
+function handleSetup() {
+  const pw = document.getElementById("inputPw").value;
+  if (pw.length < 4) { setState({ pwError: "סיסמה חייבת להכיל לפחות 4 תווים" }); return; }
+  const h = hashPassword(pw);
+  localStorage.setItem(PASSWORD_KEY, h);
+  state.password = h;
+  setState({ screen: "app", pwError: "" });
+}
+
+function handleManageLogin() {
+  const pw = document.getElementById("managePw").value;
+  if (hashPassword(pw) === state.password) {
+    setState({ manageUnlocked: true, pwError: "" });
+  } else {
+    setState({ pwError: "סיסמה שגויה" });
+  }
+}
+
+function handleSearch() {
+  const s = document.getElementById("searchStreet").value.trim().toLowerCase();
+  const n = document.getElementById("searchNumber").value.trim();
+  // מחפש את כל הרשומות שמתאימות לרחוב + מספר
+  const found = state.entries.filter(e => e.street.toLowerCase().includes(s) && e.number === n);
+  setState({ results: found, notFound: found.length === 0 });
+}
+
+function handleSave() {
+  const street = document.getElementById("formStreet").value.trim();
+  const number = document.getElementById("formNumber").value.trim();
+  const code = document.getElementById("formCode").value.trim();
+  const notes = document.getElementById("formNotes").value.trim();
+  if (!street || !number || !code) { setState({ formError: "יש למלא רחוב, מספר וקוד" }); return; }
+  const form = { street, number, code, notes };
+  let updated;
+  if (state.editId !== null) {
+    updated = state.entries.map(e => e.id === state.editId ? { ...form, id: state.editId } : e);
+  } else {
+    updated = [...state.entries, { ...form, id: Date.now() }];
+  }
+  saveEntries(updated);
+  setState({ form: { street: "", number: "", code: "", notes: "" }, editId: null, formError: "", saveSuccess: true });
+  setTimeout(() => setState({ saveSuccess: false }), 2000);
+}
+
+function handleEdit(id) {
+  const entry = state.entries.find(e => e.id === id);
+  if (!entry) return;
+  state.form = { street: entry.street, number: entry.number, code: entry.code, notes: entry.notes || "" };
+  setState({ editId: id, tab: "manage" });
+}
+
+function handleDelete(id) {
+  saveEntries(state.entries.filter(e => e.id !== id));
+  setState({ deleteConfirm: null });
+}
+
+function handleExportXLSX() {
+  const ws = XLSX.utils.json_to_sheet(state.entries.map(e => ({ "רחוב": e.street, "מספר": e.number, "קוד": e.code, "הערות": e.notes || "" })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "כתובות");
+  XLSX.writeFile(wb, "קודי_כניסה.xlsx");
+}
+
+function handleImportXLSX(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const wb = XLSX.read(evt.target.result, { type: "binary" });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+      const imported = rows.map(r => ({ id: Date.now() + Math.random(), street: r["רחוב"] || r["street"] || "", number: String(r["מספר"] || r["number"] || ""), code: String(r["קוד"] || r["code"] || ""), notes: r["הערות"] || r["notes"] || "" })).filter(r => r.street && r.number && r.code);
+      const merged = [...state.entries]; let added = 0;
+      for (const imp of imported) { if (!merged.find(ex => ex.street === imp.street && ex.number === imp.number && ex.code === imp.code)) { merged.push(imp); added++; } }
+      saveEntries(merged);
+      setState({ importMsg: "✅ יובאו " + added + " כתובות חדשות" });
+      setTimeout(() => setState({ importMsg: "" }), 3000);
+    } catch { setState({ importMsg: "❌ שגיאה בקריאת הקובץ" }); setTimeout(() => setState({ importMsg: "" }), 3000); }
+  };
+  reader.readAsBinaryString(file); input.value = "";
+}
+
+function handleExportJSON() {
+  const blob = new Blob([JSON.stringify({ entries: state.entries }, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "גיבוי_קודי_כניסה.json"; a.click();
+}
+
+function handleImportJSON(input) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try {
+      const data = JSON.parse(evt.target.result);
+      if (data.entries && Array.isArray(data.entries)) {
+        saveEntries(data.entries);
+        setState({ importMsg: "✅ שוחזרו " + data.entries.length + " כתובות" });
+        setTimeout(() => setState({ importMsg: "" }), 3000);
+      } else { setState({ importMsg: "❌ קובץ גיבוי לא תקין" }); setTimeout(() => setState({ importMsg: "" }), 3000); }
+    } catch { setState({ importMsg: "❌ שגיאה" }); setTimeout(() => setState({ importMsg: "" }), 3000); }
+  };
+  reader.readAsText(file); input.value = "";
+}
+
+function render() {
+  const app = document.getElementById("app");
+  const s = state;
+
+  if (s.screen === "loading") { app.innerHTML = '<div class="card">טוען...</div>'; return; }
+
+  if (s.screen === "setup") {
+    app.innerHTML = `
+      <div class="card">
+        <div class="title">🔐 קודי כניסה</div>
+        <div class="subtitle">הגדר סיסמה לניהול האפליקציה</div>
+        <label>בחר סיסמה</label>
+        <input type="password" id="inputPw" placeholder="לפחות 4 תווים" onkeydown="if(event.key==='Enter')handleSetup()">
+        ${s.pwError ? `<div class="error">${s.pwError}</div>` : ""}
+        <button class="btn" onclick="handleSetup()">הגדר סיסמה והתחל</button>
+      </div>`;
+    return;
+  }
+
+  const searchTab = s.tab === "search";
+  const manageTab = s.tab === "manage";
+
+  let content = `
+    <div class="header">
+      <div class="title">🚨 קודי כניסה</div>
+    </div>
+    <div class="tabs">
+      <button class="tab ${searchTab ? 'tab-active' : 'tab-inactive'}" onclick="setState({tab:'search',results:[],notFound:false})">🔍 חיפוש</button>
+      <button class="tab ${manageTab ? 'tab-active' : 'tab-inactive'}" onclick="setState({tab:'manage',editId:null,form:{street:'',number:'',code:'',notes:''}})">🔒 ניהול</button>
+    </div>`;
+
+  if (searchTab) {
+    // בניית תוצאות חיפוש — כל התוצאות
+    let resultsHtml = "";
+    if (s.results.length === 1) {
+      const r = s.results[0];
+      resultsHtml = `
+        <div class="results-wrapper">
+          <div class="result-box">
+            <div style="font-size:14px;color:#166534;margin-bottom:8px">📍 ${escHtml(r.street)} ${escHtml(r.number)}</div>
+            <div style="font-size:13px;color:#555;margin-bottom:4px">קוד כניסה</div>
+            <div class="result-code">${escHtml(r.code)}</div>
+            ${r.notes ? `<div style="margin-top:10px;font-size:13px;color:#555">📝 ${escHtml(r.notes)}</div>` : ""}
+          </div>
+        </div>`;
+    } else if (s.results.length > 1) {
+      const first = s.results[0];
+      resultsHtml = `
+        <div class="results-wrapper">
+          <div class="results-address">📍 ${escHtml(first.street)} ${escHtml(first.number)}</div>
+          <div class="results-count">נמצאו ${s.results.length} קודים לכתובת זו</div>
+          ${s.results.map((r, i) => `
+            <div class="result-box" style="margin-bottom:10px">
+              ${r.notes ? `<div style="font-size:13px;font-weight:700;color:#166534;margin-bottom:6px">${escHtml(r.notes)}</div>` : `<div style="font-size:13px;color:#888;margin-bottom:6px">קוד ${i+1}</div>`}
+              <div class="result-code">${escHtml(r.code)}</div>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    content += `
+      <div class="card">
+        <label>רחוב</label>
+        <input type="text" id="searchStreet" value="${escHtml(s.search.street)}" placeholder="שם הרחוב" oninput="state.search.street=this.value" onkeydown="if(event.key==='Enter')handleSearch()">
+        <label>מספר בניין</label>
+        <input type="text" id="searchNumber" value="${escHtml(s.search.number)}" placeholder='מס"ב' oninput="state.search.number=this.value" onkeydown="if(event.key==='Enter')handleSearch()">
+        <button class="btn" onclick="handleSearch()">חפש קוד כניסה</button>
+        ${resultsHtml}
+        ${s.notFound ? `
+          <div class="no-result">
+            <div style="font-size:20px">😕</div>
+            <div style="font-weight:600">לא נמצאה כתובת</div>
+            <div style="font-size:13px;margin-top:4px">נסה לחפש בצורה שונה</div>
+          </div>` : ""}
+      </div>`;
+  }
+
+  if (manageTab) {
+    if (!s.manageUnlocked) {
+      content += `
+        <div class="lock-card">
+          <div class="lock-icon">🔐</div>
+          <div class="lock-title">אזור ניהול מוגן</div>
+          <div class="lock-sub">הזן סיסמה כדי לגשת לניהול הכתובות</div>
+          <label>סיסמה</label>
+          <input type="password" id="managePw" placeholder="הזן סיסמה" onkeydown="if(event.key==='Enter')handleManageLogin()" autofocus>
+          ${s.pwError ? `<div class="error">${s.pwError}</div>` : ""}
+          <button class="btn" onclick="handleManageLogin()">כניסה לניהול</button>
+        </div>`;
+    } else {
+      content += `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <div style="font-weight:700;font-size:16px">${s.editId !== null ? "✏️ עריכת כתובת" : "➕ הוסף כתובת חדשה"}</div>
+            <button class="btn-small" style="background:#f1f5f9;color:#555;border:1px solid #ddd" onclick="setState({manageUnlocked:false,tab:'search'})">🔒 נעל</button>
+          </div>
+          <label>רחוב</label>
+          <input type="text" id="formStreet" value="${escHtml(s.form.street)}" placeholder="שם הרחוב">
+          <label>מספר בניין</label>
+          <input type="text" id="formNumber" value="${escHtml(s.form.number)}" placeholder='מס"ב'>
+          <label>קוד כניסה</label>
+          <input type="text" id="formCode" value="${escHtml(s.form.code)}" placeholder="קוד הכניסה">
+          <label>הערות (אופציונלי) — שימושי להבחנה בין כמה קודים לאותה כתובת</label>
+          <input type="text" id="formNotes" value="${escHtml(s.form.notes)}" placeholder="למשל: כניסה א, מחסן, שער אחורי...">
+          ${s.formError ? `<div class="error">${s.formError}</div>` : ""}
+          ${s.saveSuccess ? `<div class="success">✅ נשמר בהצלחה!</div>` : ""}
+          <div class="flex-gap">
+            <button class="btn" onclick="handleSave()">${s.editId !== null ? "שמור שינויים" : "הוסף"}</button>
+            ${s.editId !== null ? `<button class="btn btn-secondary" onclick="setState({editId:null,form:{street:'',number:'',code:'',notes:''}})">ביטול</button>` : ""}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">📊 יצוא וגיבוי</div>
+          <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">EXCEL</div>
+          <div class="io-row">
+            <button class="io-btn" style="background:#f0fdf4;color:#166534;border-color:#86efac" onclick="handleExportXLSX()">⬇️ יצוא לאקסל</button>
+            <button class="io-btn" style="background:#eff6ff;color:#1d4ed8;border-color:#93c5fd" onclick="document.getElementById('xlsxInput').click()">⬆️ ייבוא מאקסל</button>
+          </div>
+          <input id="xlsxInput" type="file" accept=".xlsx,.xls" class="hidden" onchange="handleImportXLSX(this)">
+          <div style="font-size:12px;color:#888;margin-bottom:6px;font-weight:600">גיבוי מלא</div>
+          <div class="io-row">
+            <button class="io-btn" style="background:#fdf4ff;color:#7c3aed;border-color:#d8b4fe" onclick="handleExportJSON()">⬇️ שמור גיבוי</button>
+            <button class="io-btn" style="background:#fff7ed;color:#c2410c;border-color:#fdba74" onclick="document.getElementById('jsonInput').click()">⬆️ שחזר מגיבוי</button>
+          </div>
+          <input id="jsonInput" type="file" accept=".json" class="hidden" onchange="handleImportJSON(this)">
+          <div class="warning-box">⚠️ ייבוא מאקסל מוסיף רק כתובות חדשות. שחזור מגיבוי מחליף את כל הנתונים.</div>
+          ${s.importMsg ? `<div class="msg-box" style="background:${s.importMsg.startsWith('✅')?'#f0fdf4':'#fef2f2'};color:${s.importMsg.startsWith('✅')?'#166534':'#dc2626'};border:1.5px solid ${s.importMsg.startsWith('✅')?'#86efac':'#fca5a5'}">${s.importMsg}</div>` : ""}
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700;font-size:16px;margin-bottom:10px">📋 כתובות שמורות (${s.entries.length})</div>
+          ${s.entries.length === 0 ? '<div style="color:#999;font-size:14px">אין כתובות עדיין</div>' : ""}
+          ${s.entries.map(e => `
+            <div class="entry-row">
+              <div>
+                <div style="font-weight:600;font-size:14px">${escHtml(e.street)} ${escHtml(e.number)}</div>
+                <span class="badge">${escHtml(e.code)}</span>
+                ${e.notes ? `<div style="font-size:12px;color:#888;margin-top:2px">${escHtml(e.notes)}</div>` : ""}
+              </div>
+              <div class="flex-gap">
+                <button class="btn-small" style="background:#dbeafe;color:#1d4ed8" onclick="handleEdit(${e.id})">ערוך</button>
+                ${s.deleteConfirm === e.id
+                  ? `<button class="btn-small" style="background:#ef4444;color:#fff" onclick="handleDelete(${e.id})">אשר מחיקה</button>`
+                  : `<button class="btn-small" style="background:#fee2e2;color:#dc2626" onclick="setState({deleteConfirm:${e.id}})">מחק</button>`}
+              </div>
+            </div>`).join("")}
+        </div>`;
+    }
+  }
+
+  app.innerHTML = content;
+}
+
+function escHtml(str) {
+  return String(str || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+init();
+</script>
+</body>
+</html>
